@@ -92,11 +92,11 @@ php bin/console mediarama:import:coppermine | tee "$import_file"
 queue_count() {
   php -r '
   require "vendor/autoload.php";
-  $parser = new Doctrine\\DBAL\\Tools\\DsnParser([
+  $parser = new Doctrine\DBAL\Tools\DsnParser([
       "postgresql" => "pdo_pgsql",
       "postgres" => "pdo_pgsql",
   ]);
-  $db = Doctrine\\DBAL\\DriverManager::getConnection(
+  $db = Doctrine\DBAL\DriverManager::getConnection(
       $parser->parse((string) getenv("DATABASE_URL"))
   );
   echo (int) $db->fetchOne(
@@ -271,11 +271,16 @@ $queue = (int) $db->fetchOne(
     "SELECT COUNT(*) FROM messenger_messages WHERE queue_name = 'async'",
 );
 
-if ($failedMedia !== 0 || $queue !== 0) {
+$readyMedia = (int) ($processing['ready'] ?? 0);
+$allQueued = (int) $db->fetchOne('SELECT COUNT(*) FROM messenger_messages');
+
+if ($targetMedia === 0 || $readyMedia !== $targetMedia || $failedMedia !== 0 || $allQueued !== 0) {
     fwrite(STDERR, sprintf(
-        "Validation cannot pass: failed media=%d, queued async messages=%d.\n",
+        "Validation cannot pass: target media=%d, ready media=%d, failed media=%d, all queued messages=%d.\n",
+        $targetMedia,
+        $readyMedia,
         $failedMedia,
-        $queue,
+        $allQueued,
     ));
     exit(1);
 }
@@ -301,7 +306,9 @@ echo "| imported comments on source media | ".$comments." |\n";
 echo "| imported favorites on source media | ".$favorites." |\n";
 echo "| imported individual ratings on source media | ".$ratings." |\n";
 echo "| failed media processing | ".$failedMedia." |\n";
-echo "| queued async messages | ".$queue." |\n\n";
+echo "| ready media | ".$readyMedia." |\n";
+echo "| queued async messages | ".$queue." |\n";
+echo "| all queued messages | ".$allQueued." |\n\n";
 
 echo "### Media processing states\n\n";
 if ($processing === []) {
