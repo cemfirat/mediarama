@@ -902,8 +902,15 @@ jobs:
           grep -F "plugins: 0" /tmp/coppermine-prefix-inspect.txt
           grep -F "banned: 0" /tmp/coppermine-prefix-inspect.txt
 
-          php bin/console mediarama:import:coppermine
-          php bin/console messenger:consume async --limit=4 --time-limit=30 --no-interaction -vv
+          bash bin/validate-coppermine-real /tmp/coppermine-prefix-evidence.md
+          grep -F '| ready media | 4 |' /tmp/coppermine-prefix-evidence.md
+          grep -F '| all queued messages | 0 |' /tmp/coppermine-prefix-evidence.md
+          grep -F 'Source ownership/permission: TODO' /tmp/coppermine-prefix-evidence.md
+          if bash bin/validate-coppermine-real /tmp/coppermine-prefix-repeat.md; then
+            echo "Evidence runner accepted a non-empty target."
+            exit 1
+          fi
+          test ! -e /tmp/coppermine-prefix-repeat.md
 
           php <<'PHP'
           <?php
