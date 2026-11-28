@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -192,7 +191,21 @@ jobs:
         run: find src tests migrations -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Validate real-gallery evidence runner syntax
-        run: bash -n bin/validate-coppermine-real
+        run: |
+          bash -n bin/validate-coppermine-real
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+
+          source = pathlib.Path("bin/validate-coppermine-real").read_text()
+          blocks = re.findall(r"php <<'PHP'[^\n]*\n(.*?)^PHP$", source, re.M | re.S)
+          inline = re.findall(r"php -r '([^']*)'", source, re.S)
+          if len(blocks) != 2 or len(inline) != 1:
+              raise SystemExit("Unexpected embedded PHP block count; update syntax coverage.")
+          for code in blocks + ["<?php\n" + code for code in inline]:
+              subprocess.run(["php", "-l"], input=code, text=True, check=True)
+          PY
 
       - name: Validate YAML syntax without booting the application
         run: |
@@ -889,8 +902,15 @@ jobs:
           grep -F "plugins: 0" /tmp/coppermine-prefix-inspect.txt
           grep -F "banned: 0" /tmp/coppermine-prefix-inspect.txt
 
-          php bin/console mediarama:import:coppermine
-          php bin/console messenger:consume async --limit=4 --time-limit=30 --no-interaction -vv
+          bash bin/validate-coppermine-real /tmp/coppermine-prefix-evidence.md
+          grep -F '| ready media | 4 |' /tmp/coppermine-prefix-evidence.md
+          grep -F '| all queued messages | 0 |' /tmp/coppermine-prefix-evidence.md
+          grep -F 'Source ownership/permission: TODO' /tmp/coppermine-prefix-evidence.md
+          if bash bin/validate-coppermine-real /tmp/coppermine-prefix-repeat.md; then
+            echo "Evidence runner accepted a non-empty target."
+            exit 1
+          fi
+          test ! -e /tmp/coppermine-prefix-repeat.md
 
           php <<'PHP'
           <?php
