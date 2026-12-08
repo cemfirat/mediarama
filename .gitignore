@@ -9,6 +9,7 @@
 # Local environment overrides
 /.env.local
 /.env.*.local
+/.env
 
 # Tests / tools
 .phpunit.result.cache
